@@ -38,3 +38,6 @@ Desktop.ini
 # MD files
 /implementation.md
 /PLAN.md
+
+# Local Claude output files
+/Claude outputs/
