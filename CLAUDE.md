@@ -30,7 +30,11 @@ Optional, stretch goal: different JSONL files may use different field names and 
 - **Blazor Hybrid with a WPF host (`BlazorWebView`)**: lets us write the UI as Razor components in C#, run with administrator rights, and needs no server.
 - **System.Text.Json**: built into .NET; reads JSONL line by line (streaming).
 - **NUnit**: unit tests for the parser, filters, sorting, mapping and file reading (packages: `NUnit`, `NUnit3TestAdapter`, `Microsoft.NET.Test.Sdk`; test projects only). The project owner knows NUnit better than xUnit. NUnit shares one test-class instance across its tests, so set up state in `[SetUp]`, not in shared fields.
-- **Approved dependency:** `Microsoft.AspNetCore.Components.WebView.Wpf` (from Microsoft, required to host Blazor in WPF). No other external runtime dependencies beyond what ships with .NET.
+- **Approved dependencies:**
+  - `Microsoft.AspNetCore.Components.WebView.Wpf` in `AuditLog.Desktop` (from Microsoft, required to host Blazor in WPF).
+  - `Microsoft.AspNetCore.Components.Web` in `AuditLog.UI` (from Microsoft, the Blazor component library). It must stay a package reference, not `<FrameworkReference Include="Microsoft.AspNetCore.App" />`, because Blazor WebAssembly (phase 2) can't use that framework reference.
+
+  No other external runtime dependencies beyond what ships with .NET.
 - **Phase 2 only:** Blazor WebAssembly as the host for the browser version.
 
 ## Architecture principles
@@ -55,6 +59,7 @@ Optional, stretch goal: different JSONL files may use different field names and 
 - **File reading is async and cancellable**: the file source and parser use `IAsyncEnumerable` and async reads, and take a `CancellationToken`. Never read synchronously (Blazor WebAssembly does not support it).
 - **Files may be in use**: open log files with `FileShare.ReadWrite`. A half-written last line counts as a bad line.
 - **No dangling `JsonElement`s**: never keep a `JsonElement` after its `JsonDocument` is disposed. Copy the values out or call `Clone()`.
+- **Input limits are explicit**: all input limits (line length, event count, detail keys, JSON depth) are defined in one place in `AuditLog.Core` and covered by tests. No unbounded reads and no limits hard-coded elsewhere.
 - **Bad lines are skipped and reported**: a malformed line must never stop the import. Count it, keep its line number and the error, and show these to the user.
 - **Models are immutable** (`record` types or readonly structs).
 - **No global mutable state** and no static mutable fields.
@@ -66,7 +71,7 @@ Optional, stretch goal: different JSONL files may use different field names and 
 ## Things the agent must NOT do
 
 - Do not replace JSONL with another format without asking first.
-- Do not add external dependencies without asking first (the one approved package above is the only exception).
+- Do not add external dependencies without asking first (the approved packages above are the only exceptions).
 - Do not add a server, database, API endpoint or any network calls.
 - Never send log data to any service, not even for analytics or telemetry.
 - Do not store log data in localStorage, IndexedDB, files on disk or similar without asking first. (Mapping definitions are not log data and may be saved.)
