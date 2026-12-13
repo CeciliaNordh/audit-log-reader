@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AuditLog.Core/AuditLog.Core.csproj" />
+    <Project Path="src/AuditLog.Desktop/AuditLog.Desktop.csproj" />
+    <Project Path="src/AuditLog.Infrastructure.FileSystem/AuditLog.Infrastructure.FileSystem.csproj" />
+    <Project Path="src/AuditLog.UI/AuditLog.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AuditLog.Core.Tests/AuditLog.Core.Tests.csproj" />
+    <Project Path="tests/AuditLog.Infrastructure.Tests/AuditLog.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

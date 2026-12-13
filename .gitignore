@@ -1,6 +1,7 @@
-# Real audit log data (sensitive, never commit)
-logs/
-audit/
+# Real audit log data (sensitive, never commit).
+# Anchored to the repo root so synthetic test data in tests/TestData/logs/ can be committed.
+/logs/
+/audit/
 
 # Visual Studio
 .vs/
@@ -33,3 +34,7 @@ packages/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# MD files
+/implementation.md
+/PLAN.md

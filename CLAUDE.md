@@ -22,13 +22,14 @@ Optional, stretch goal: different JSONL files may use different field names and 
 - The desktop app requests elevation at startup through `app.manifest` (`requireAdministrator`) and reads the protected folder directly.
 - A browser cannot raise its own privileges, so the future web version (phase 2) only reads files the user picks in the browser, for example copies the user made themselves. The app never makes those copies.
 - Never write log data to disk (temp files, caches, exports) without asking first.
+- Because the app runs elevated, the WebView must never load remote content. Use local assets only.
 
 ## Chosen stack and why
 
 - **C# / .NET 10 (current LTS)**: the language and tooling the project owner knows well.
 - **Blazor Hybrid with a WPF host (`BlazorWebView`)**: lets us write the UI as Razor components in C#, run with administrator rights, and needs no server.
 - **System.Text.Json**: built into .NET; reads JSONL line by line (streaming).
-- **xUnit**: unit tests for the parser, filters, sorting and mapping.
+- **NUnit**: unit tests for the parser, filters, sorting, mapping and file reading (packages: `NUnit`, `NUnit3TestAdapter`, `Microsoft.NET.Test.Sdk`; test projects only). The project owner knows NUnit better than xUnit. NUnit shares one test-class instance across its tests, so set up state in `[SetUp]`, not in shared fields.
 - **Approved dependency:** `Microsoft.AspNetCore.Components.WebView.Wpf` (from Microsoft, required to host Blazor in WPF). No other external runtime dependencies beyond what ships with .NET.
 - **Phase 2 only:** Blazor WebAssembly as the host for the browser version.
 
@@ -42,13 +43,18 @@ Optional, stretch goal: different JSONL files may use different field names and 
 | `AuditLog.UI` | Razor Class Library with all pages and components. No WPF or browser APIs. | Core |
 | `AuditLog.Infrastructure.FileSystem` | `ILogFileSource` over a local folder (`System.IO`). | Core |
 | `AuditLog.Desktop` | WPF host: `app.manifest`, `BlazorWebView`, DI wiring. No logic. | UI, Infrastructure.FileSystem |
-| `AuditLog.Core.Tests` | xUnit tests. | Core |
+| `AuditLog.Core.Tests` | NUnit tests. | Core |
+| `AuditLog.Infrastructure.Tests` | NUnit tests for file reading, against temp folders and `tests/TestData/logs/`. | Core, Infrastructure.FileSystem |
 | *(phase 2)* `AuditLog.Infrastructure.Browser`, `AuditLog.Web` | Browser file picker source and Blazor WebAssembly host. | Core, UI |
 
 - **The core is plain C#**: `AuditLog.Core` has no dependency on Blazor, WPF or browser APIs. It must be testable without any UI.
 - **All I/O happens in one layer**: reading log files happens only in `AuditLog.Infrastructure.*` projects, behind the abstraction defined in Core, and nowhere else.
 - **UI is host-agnostic**: components get the file source through dependency injection and never know which host they run in. The folder picker is the only host-specific piece of UI; it sits behind a small interface each host implements.
+- **Shared projects stay cross-platform**: `AuditLog.Core` and `AuditLog.UI` target `net10.0`, never `net10.0-windows`.
 - **Streaming reads**: JSONL files are read line by line. Do not load a whole file into memory unless there is a clear reason.
+- **File reading is async and cancellable**: the file source and parser use `IAsyncEnumerable` and async reads, and take a `CancellationToken`. Never read synchronously (Blazor WebAssembly does not support it).
+- **Files may be in use**: open log files with `FileShare.ReadWrite`. A half-written last line counts as a bad line.
+- **No dangling `JsonElement`s**: never keep a `JsonElement` after its `JsonDocument` is disposed. Copy the values out or call `Clone()`.
 - **Bad lines are skipped and reported**: a malformed line must never stop the import. Count it, keep its line number and the error, and show these to the user.
 - **Models are immutable** (`record` types or readonly structs).
 - **No global mutable state** and no static mutable fields.
@@ -63,7 +69,8 @@ Optional, stretch goal: different JSONL files may use different field names and 
 - Do not add external dependencies without asking first (the one approved package above is the only exception).
 - Do not add a server, database, API endpoint or any network calls.
 - Never send log data to any service, not even for analytics or telemetry.
-- Do not store log data in localStorage, IndexedDB, files on disk or similar without asking first.
+- Do not store log data in localStorage, IndexedDB, files on disk or similar without asking first. (Mapping definitions are not log data and may be saved.)
+- Do not use real audit logs in tests or commit them to the repo. Tests use synthetic data only.
 - Do not put WPF-specific or browser-specific code in `AuditLog.Core` or `AuditLog.UI`.
 - Do not change tests to make them pass. If a test looks wrong, ask first.
 - Do not commit or push unless the user asks for it.
